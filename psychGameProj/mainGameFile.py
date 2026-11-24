@@ -1,6 +1,7 @@
 ###Main Game file
 import pygame
 import os
+import random
 import numpy as np
 from pygame import gfxdraw
 
@@ -58,14 +59,26 @@ class game1:
         self.text_font = pygame.font.SysFont('Console', 16)
 
         ### Define player obj
-        box=pygame.Rect(125,125,35,35)
+        ### Note: Add spawn randomness
+        playerStartY=random.randint(40,720) #For the y value between 40 and 720 just to even the playing field; spawn will be a little aways from the walls.
+        ###Note: Need player to respawn when they hit any walls (EXCEPT FINISH LINE)
+        box=pygame.Rect(710,playerStartY,35,35)
         held=False
         boxOffsetX=0
         boxOffsetY=0
 
         ### Define barriers object instance
         wallUpper=pygame.Rect(325,0,100,350)
-        walls=[wallUpper]
+        wallLower=pygame.Rect(325,400,100,350)
+        walls=[wallUpper,wallLower]
+
+        ### Define finish line object
+        finishBox=pygame.Rect(0,0,50,750)
+        
+        finishLineReached=False
+        ### Test only:
+        font=pygame.font.SysFont('Arial',32)
+        textSurface=font.render('CONGRATS!!!!',True, (255,255,255))
 
         running = True
         while running:
@@ -107,9 +120,7 @@ class game1:
                         mouseX,mouseY=pygame.mouse.get_pos()
                         targetX=mouseX+boxOffsetX
                         targetY=mouseY+boxOffsetY
-                        
-
-                        
+                    
                         ### Add extra box collision here
                         ### Collision for X Axis with any barriers
                         changeX=targetX-box.x
@@ -120,6 +131,12 @@ class game1:
                                     box.right=wall.left
                                 if changeX<0:
                                     box.left=wall.right
+                                ###This accounts for split second; now teleport back to spawn
+                                box.x=710
+                                #box.y=random.randint(40,720)
+                                ###Need force mouse release
+                                self.mouseDown=False
+                                
 
                         ### Collision for Y Axis with any barriers
                         changeY=targetY-box.y
@@ -130,6 +147,14 @@ class game1:
                                     box.bottom=wall.top
                                 if changeY<0:
                                     box.top=wall.bottom
+                                box.x=710
+                                #box.y=random.randint(40,720)
+                                self.mouseDown=False
+
+                        ### Finish line collision
+                        if box.colliderect(finishBox):
+                            finishLineReached=True
+
                         ###Keeps it from going beyond the walls
                         box.clamp_ip(screenRect)
 
@@ -144,7 +169,12 @@ class game1:
             ###redraw the rectangle in its new position frame by frame and updat time and speeds, etc. 
             for wall in walls:
                 pygame.draw.rect(self.screen,(100,0,100),wall)
-                
+
+            ###Draws and redraws finish Line true statement
+            if finishLineReached:
+                self.screen.blit(textSurface,(375,375))
+
+            pygame.draw.rect(self.screen,(0,0,0),finishBox)
             pygame.draw.rect(self.screen,(255, 0, 0),box)
             pygame.display.flip()
             clock.tick(self.fps)
