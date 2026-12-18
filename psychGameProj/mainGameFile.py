@@ -1,9 +1,33 @@
+###|===============================|###
+###|         psychGame v1          |###
+###|Programmed by Don Frenzel, 2026|###
+###|===============================|###
+
 ###Main Game file
+
+###Imports
 import pygame
 import os
 import random
 import numpy as np
+import time
+import pandas as pd ### Pandas for dataframe construction.  
 from pygame import gfxdraw
+from pathlib import Path
+
+###Import the selector file
+from soundEstimatorTkinter import volumeSelectorWindow
+
+### BIG TO DO'S
+### 1. Move barrier back and forth when touched. X 
+### 2. Add possibility for the addition of new gamemodes. X
+### 3. Add time trackers X
+### 4. Collect time data, plus barrier hit counter (if possible) X
+### 5. Collect wall collision datam X
+### 6. Output to pandas dataframe that builds over consequtive tests. X
+### 7. Integrate with existing script system.
+### 8. Figure out sound X
+### 9. Figure out precise data output.  
 
 ### Init pygame
 pygame.init()
@@ -47,7 +71,49 @@ class game1:
         self.background(self.bg_color[0], self.bg_color[1], self.bg_color[2])
         #self.drawStatus()
 
-    def gameLoop(self, loop=None):
+    ### SHORT GUIDE HERE:
+    ### =================
+    ### For this particular loop, add a 'mode' input in which mode 0 is the basic one, mode 1 is single barrier, mode 2 is moving barriers.
+    ### Please note: Mode 0 is no walls, Mode 1 is stationary walls.  You may make additional modes in the future, but these exist only so that they may be called.
+    ### Default mode is 0.
+    ### TargRepeats is targeted number of repeats, i.e. how many times the finish line is touched before the sound is asked to be evalled.  10 is the default.
+    ### soundVolume is the volume of the sound you wish to play, set it anywhere from 0.0->1.0, 0.5 is default
+    ### soundfile is the actual sound file location, ideally as a file type.  
+
+    ### enter the new 
+    def gameLoop(self, mode=0, targRepeats=10, soundFileLoc='psychTestSound.mp3', soundVolume=0.5, loop=None):
+        ### If you want to add additional gamemodes, please add their identifying number to this list, otherwise it will not work. 
+        validModes=[0,1]
+
+        pygame.mixer.init() ###for sound fx
+        
+        ### Counters (per round)
+        successCounter=0
+        barrierCollCounter=0
+        borderCollCounter=0
+
+        ### temporary results list:
+        tempResults=[]
+
+        ### Raise error if the mode is nonexistant.
+        if mode not in validModes:
+            ###Error condition.
+            raise TypeError(f"Expected mode entry to be from existing list of modes, got mode={mode} instead.")
+
+        ### Raise error if the sound is not the expected type.  
+        soundFilePath= Path(soundFileLoc)
+        isWav=soundFilePath.suffix.lower()==".mp3"
+        
+        if isWav==False:
+            raise TypeError(f"Sound file provided is not of desired type, '.mp3'.  Please check before running")
+
+        if soundVolume>1.0:
+            raise TypeError(F"Sound Volume has been set too high.  Set it between 0.0 and 1.0.")
+
+        finishSound=pygame.mixer.Sound(soundFilePath)
+        ###get sound effect length
+        finishSoundLen=int(finishSound.get_length()*1000) ### int sets it to milliseconds.  
+
         self.screen=pygame.display.set_mode((self.width, self.height))
         ###set bounding box for movement
         screenRect=self.screen.get_rect()
@@ -59,35 +125,60 @@ class game1:
         self.text_font = pygame.font.SysFont('Console', 16)
 
         ### Define player obj
+
         ### Note: Add spawn randomness
         playerStartY=random.randint(40,720) #For the y value between 40 and 720 just to even the playing field; spawn will be a little aways from the walls.
+
         ###Note: Need player to respawn when they hit any walls (EXCEPT FINISH LINE)
+
         box=pygame.Rect(710,playerStartY,35,35)
         held=False
         boxOffsetX=0
         boxOffsetY=0
-
-        ### Define barriers object instance
-        wallUpper=pygame.Rect(325,0,100,350)
-        wallLower=pygame.Rect(325,400,100,350)
-        walls=[wallUpper,wallLower]
-
-        ### Define finish line object
-        finishBox=pygame.Rect(0,0,50,750)
+        walls=[]
         
+        ### Define barriers object instance.  They are nonmoving in this case.
+        
+        ### Check mode.  
+        if mode==1:
+            wallUpper=pygame.Rect(325,0,100,350)
+            wallLower=pygame.Rect(325,400,100,350)
+            walls=[wallUpper,wallLower]
+
+        ### If you want to make extra objects for barriers in the code, I would recommend making an if statement here, where you add them to walls.  Their functionality will be linked
+        ### to the original walls list code, so there will be collision detection for them already.  
+
+        
+        ### Define finish line object
+        ### finishbox init parms:
+        finishBoxX=0
+        finishBoxY=0
+
+        ###Def
+        finishBox=pygame.Rect(0,0,50,750)
+
+        ###
         finishLineReached=False
+        
         ### Test only:
         font=pygame.font.SysFont('Arial',32)
         textSurface=font.render('CONGRATS!!!!',True, (255,255,255))
 
+
+        ### Make sure it's running. 
         running = True
+
+        ### Time var.  
+        startTime=pygame.time.get_ticks()
+        
         while running:
             self.draw()
             
             for event in pygame.event.get():
                 #### Quit program if window is closed
                 if event.type == pygame.QUIT:
-                    running = False 
+                    running = False
+                    return False
                     
                 ### Handle mouse events
                 elif event.type == pygame.MOUSEBUTTONDOWN: ###If any mouse buttons are clicked/pressed.
@@ -131,8 +222,14 @@ class game1:
                                     box.right=wall.left
                                 if changeX<0:
                                     box.left=wall.right
+                                ### Increase counter
+                                barrierCollCounter+=1
                                 ###This accounts for split second; now teleport back to spawn
-                                box.x=710
+                                ### Add an if statement checking the x location of the finish box; if it is on one side, make sure the player returns to the side they "started" from.
+                                if finishBox.x>375:
+                                    box.x=10
+                                else:
+                                    box.x=710
                                 #box.y=random.randint(40,720)
                                 ###Need force mouse release
                                 self.mouseDown=False
@@ -147,40 +244,113 @@ class game1:
                                     box.bottom=wall.top
                                 if changeY<0:
                                     box.top=wall.bottom
-                                box.x=710
+                                barrierCollCounter+=1
+                                if finishBox.x>375:
+                                    box.x=10
+                                else:
+                                    box.x=710
                                 #box.y=random.randint(40,720)
                                 self.mouseDown=False
 
+
                         ### Finish line collision
                         if box.colliderect(finishBox):
+                            ### Play sound effect from sound file.  
+                            finishSound.play()
+                            
+                            ### Collect time data
+                            currentTime=pygame.time.get_ticks()
+                            totalTimeSinceLast=(currentTime-startTime)/1000 ### Div by 1000 to get seconds from pure ticks
+                            ### Reset timers + counters
+                            startTime=currentTime #reset start time.
+                            
+                            
+                            #trialTimeRecs.append(totalTimeSinceLast) ### and add it to the list. 
+                            ### Record data into a row dictionary
+                            singleTrialData={'mode':mode,
+                                             'Trial Number':successCounter+1,
+                                             'Seconds Elapsed': round(totalTimeSinceLast,3),
+                                             'Number of Barrier Collisions': barrierCollCounter,
+                                             'Sound Length (ms)': finishSoundLen,
+                                             'Sound Volume (0-100)':soundVolume}
+                            tempResults.append(singleTrialData) #append for later use 
+                            
                             finishLineReached=True
+                            if finishLineReached and finishBox.x==0:
+                                finishBox.x=700
+                                finishLineReached=False
+                                
+                            elif finishLineReached and finishBox.x==700:
+                                finishBox.x=0
+                                finishLineReached=False
+                        
+                            ###Playsound
+                            ###Increase success counter.  
+                            successCounter+=1
+                            barrierCollCounter=0
+                            borderCollCounter=0
+                            
+                            ### Check to see if the targeted number of trials has been reached.  If so, boot the player out and onto the next portion of the script
 
+                            if successCounter>=targRepeats:
+                                print(f"mode {mode} trials are over.  Move on to next portion.")
+                                pygame.time.delay(finishSoundLen) ### waits for the sound file to be done playing prior to quitting the stage.  
+                                running=False
+                                
                         ###Keeps it from going beyond the walls
-                        box.clamp_ip(screenRect)
-
+                        box.clamp_ip(screenRect) 
             
-                ### Check if the mouse button has moved up      
+                ### Check if the player unclicks.  
                 elif event.type == pygame.MOUSEBUTTONUP:
                     self.mouse_down = False
                     held=False
                 ###
-            ###Since not in events, needs to be here
             
             ###redraw the rectangle in its new position frame by frame and updat time and speeds, etc. 
             for wall in walls:
                 pygame.draw.rect(self.screen,(100,0,100),wall)
 
             ###Draws and redraws finish Line true statement
-            if finishLineReached:
-                self.screen.blit(textSurface,(375,375))
+            #if finishLineReached:
+                #self.screen.blit(textSurface,(375,375))
 
-            pygame.draw.rect(self.screen,(0,0,0),finishBox)
+            pygame.draw.rect(self.screen, (0,0,0),finishBox)
             pygame.draw.rect(self.screen,(255, 0, 0),box)
+            
             pygame.display.flip()
             clock.tick(self.fps)
 
+        ### V. Important that this goes here.  Allows for the window to close upon the end of the game
+        pygame.quit()
 
+        ###Now append the results into a dataframe and output it
+        modeResultsDataframe=pd.DataFrame(tempResults)
+        return modeResultsDataframe
 
 if __name__=='__main__':
     g=game1()
-    g.gameLoop()
+    
+    ### Presets
+    gameMode=1
+    numTrials=5
+    audioFileName='psychTestSound.mp3'
+    soundVol=0.5
+    resultsDF=g.gameLoop(gameMode,numTrials,audioFileName,soundVol)
+
+    ###Now call for the sound selector window
+    volumeSelector=volumeSelectorWindow(audioFileName)
+    estimatedVol=volumeSelector.run()/100
+
+    soundDiff=abs(soundVol-estimatedVol) ###Measure the absolute difference of the volume of the sound played vs how it was heard by the player.  
+
+    ### Add extra data to the dataframe
+    resultsDF['Estimated Sound Volume']=estimatedVol
+    resultsDF['Difference between Sound Actual Volume and Estimated Volume']=soundDiff
+    
+    
+
+    with pd.option_context('display.max_rows', None, 'display.max_columns', None, 'display.width', None):
+        print(resultsDF)
+
+    ###Now create a small tkinter program that asks the user to make their own self-measurement system.  \
+    
