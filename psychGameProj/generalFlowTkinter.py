@@ -2,7 +2,7 @@
 import tkinter as tk
 import pandas as pd
 
-from tkinter import ttk,messagebox
+from tkinter import ttk,messagebox,scrolledtext
 
 ### Primary Experiment Script Object
 class Experiment(tk.Tk):
@@ -29,7 +29,7 @@ class Experiment(tk.Tk):
     def showIntroWindow(self):
         self.switchFrame(introductionWindow)
 
-    ### Create function to switch to the demographics collection window
+    ### Create function to switch to the demographics collection window + demographics save
     def showDemosWindow(self):
         self.switchFrame(demographicsWindow)
 
@@ -38,7 +38,41 @@ class Experiment(tk.Tk):
         self.demographicsDF=pd.DataFrame([dataDict])
 
         print("Saved Demographics Information")
-        self.destroy() ###Actually call for the self.switchFrame
+        ### Calls the consent window
+        self.showConsentWindow()
+        
+        
+    ### Function for next consent portion (tkinter window with consent form information)
+    def showConsentWindow(self):
+        self.switchFrame(consentWindow)
+
+    ### Function for introducing nonrecorded practice rounds of the simple one.  (tkinter window)
+    def showPracticeIntro(self):
+        self.switchFrame(practiceWindow)
+        
+    ### Practice Rounds of the simple active no barrier (2x single shot) (2x but with the shot at the end)
+
+    ### Function for introducing the active no barrier single shot
+
+    ### Function for active no barrier non single shot
+
+    ### Introduce Barriers portion (tkinter window)
+
+    ### Function for active barriers single shot
+
+    ### Function for active barriers nonsingle shot
+
+    ### Introduce inactive (tkinter window)
+
+    ### Function for inactive nonbarriated single shot
+
+    ### Function for inactive barriated single shot
+
+    ### Function for inactive nonbarriated multishot
+
+    ### Function for inactive barriated multishot
+
+    ### Finishing page, with a thank you.  Include further instructions on the next one, which are also present in the README portion.  This will also be a tkinter window
             
 ### Object class for introduction window; inherits from initial window and allows for a general frame of modularity.  
 class introductionWindow(tk.Frame):
@@ -142,6 +176,44 @@ class demographicsWindow(tk.Frame):
             return
 
         self.master.saveDemographics(data)
+
+### Consent Window class
+class consentWindow(tk.Frame):
+    def __init__(self,master):
+        super().__init__(master)
+        master.title("Volunteer Consent Collection Window")
+        
+        ### Heading/Title
+        title = tk.Label(
+            self, 
+            text = "INFORMED CONSENT",
+            font = ("Arial",24,"bold"),
+            wraplength=710,
+            justify="center",
+            height=4)
+        title.pack()
+
+        ### Add a section regarding the details of the form + a scroll bar if necessary
+        consentFormArea=scrolledtext.ScrolledText(self,wrap=tk.WORD,font=("Arial",12),padx=10,pady=10)
+        consentFormArea.pack(fill=tk.BOTH,expand=True)
+
+        ### INSERT CONSENT FORM TEXT BETWEEN THE QUOTATION MARKS BELOW
+        actualConsentFormText= "Long paragraph goes here...\n\n"*30 #the 30 just generates the dummy text.  Delete when actually using.
+
+        ### Just inserts the end after dynamically reading the length. 
+        consentFormArea.insert(tk.END,actualConsentFormText)
+        consentFormArea.config(state=tk.DISABLED) ### Read-Only
+
+        agreeButton=tk.Button(self,text="Agree and Continue",font=("Arial",12),width=15,command=master.showPracticeIntro)
+        agreeButton.pack(pady=(0,20))
+
+### Practice Window Class; this will actually have a short explanation of the task and then will take the volunteer to a test round using the game code.  
+class practiceWindow(tk.Frame):
+    def __init__(self,master):
+        super().__init__(master)
+        master.title("Tutorial/Practice Runs")
+
+        pass
 
 def main():
     flow=Experiment()
