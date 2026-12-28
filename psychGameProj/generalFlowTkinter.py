@@ -4,6 +4,9 @@ import pandas as pd
 
 from tkinter import ttk,messagebox,scrolledtext
 
+from mainGameFile import game1
+from soundEstimatorTkinter import volumeSelectorWindow
+
 ### Primary Experiment Script Object
 class Experiment(tk.Tk):
     def __init__(self):
@@ -12,8 +15,11 @@ class Experiment(tk.Tk):
         self.geometry("750x750")
 
         ### Store stored information in the primary experiment
-        self.demographicsDate=None
+        self.demographicsData=None
         self.demographicsDF=None #dataframe-specific
+
+        self.resultsData=None
+        self.resultsDF=None
 
         self.currentFrame=None
         self.showIntroWindow()
@@ -24,6 +30,27 @@ class Experiment(tk.Tk):
 
         self.currentFrame=frameClass(self)
         self.currentFrame.pack(fill="both",expand=True)
+
+
+    ### create function for calling the window frame one; dataDict will be input from the gamemode.  
+    def selectVolume(self,audioFileName,soundVol,dataDF,tutorial=0):
+        self.withdraw() ###closes other windows
+
+        volumeSelector=volumeSelectorWindow(self, audioFileName)
+        estimatedVol=volumeSelector.run()/100
+        soundDiff=estimatedVol-soundVol
+
+        self.deiconify() ### closes itself
+        
+        ### If tutorial mode is 1, then do nothing
+        if tutorial==0:
+            generalDF=(dataDF.copy()) #avoids pandas errors
+
+                
+            generalDF['Est. Sound Vol']=estimatedVolume
+            generalDF['Estimated Sound Difference']=soundDiff
+
+            self.resultsDF=pd.concat([self.resultsDF,generalDF],ignore_index=True)
 
     ### Create function to switch the frame to the intro window
     def showIntroWindow(self):
@@ -51,6 +78,31 @@ class Experiment(tk.Tk):
         self.switchFrame(practiceWindow)
         
     ### Practice Rounds of the simple active no barrier (2x single shot) (2x but with the shot at the end)
+    def runPracticeVersion(self):
+        self.withdraw()
+        self.update()
+
+        ### Define initial practice variables
+        gamemodes=[0,1,0,1]
+        isSingleShot=[0,0,1,1]
+        numTrials=[1,1,2,2]
+        audioFileName='mixkit-censorship-beep-1082.wav'
+        soundVol=0.70
+
+        for i in range(len(gamemodes)):
+            g=game1()
+            generalResults=g.gameLoop(gamemodes[i],numTrials[i],audioFileName,soundVol)
+            self.selectVolume(audioFileName,soundVol,generalResults,1)                
+
+            if generalResults is False:
+               break
+
+            self.deiconify()
+
+         ### Call a switchframe here   
+            
+
+        ###Now nonsingle trials
 
     ### Function for introducing the active no barrier single shot
 
@@ -213,7 +265,27 @@ class practiceWindow(tk.Frame):
         super().__init__(master)
         master.title("Tutorial/Practice Runs")
 
-        pass
+        title = tk.Label(
+            self,
+            text='TUTORIAL',
+            font=('Arial',24,'bold'),
+            wraplength=710,
+            justify='center',
+            height=2)
+        title.pack()
+
+        bodyText=tk.Label(
+            text = ("Your objective is to move the red square from the right side of the screen to the finish line on the left, upon contact a sound will play and you will be asked to measure it."
+            "You will complete that task three times: For the first, you will be asked right away to estimate the sound's loudness; for the second and third, you will be asked to measure the sound"
+            " only after the third trial has been completed.  Next, you will complete the same task, but with a barrier.  It will have the same pattern."),
+            font = ("Arial", 12),
+            wraplength=720,
+            justify="center")
+        bodyText.pack()
+
+        ###button to activate master.command for running the first version of the game.
+        continueButton=tk.Button(self,text="Continue",font=("Arial",12),width=15,command=master.runPracticeVersion)
+        continueButton.pack(pady=(0,20))
 
 def main():
     flow=Experiment()
