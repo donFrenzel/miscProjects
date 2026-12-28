@@ -25,15 +25,18 @@ from soundEstimatorTkinter import volumeSelectorWindow
 ### 4. Collect time data, plus barrier hit counter (if possible) X
 ### 5. Collect wall collision datam X
 ### 6. Output to pandas dataframe that builds over consequtive tests. X
-### 7. Integrate with existing script system.
+### 7. Integrate with existing script system. X
 ### 8. Figure out sound X
 ### 9. Figure out precise data output. X
 
 ### NEW TO DO:
 ### 1. Make it so that you're constantly moving right to left; once barrier hit, return to right side.  Goal stays in place, but blips briefly to show contact.  X
-### 2. Implement general script from discord.
+### 2. Implement general script from discord. 
 ### 3. Mode 2 (Moving goalline) X
-### 4. Texture Finishline.
+### 4. Texture Finishline -> move finishline to the right and then add an extra rect to act as collision box.
+### 5. Add Passive Modes; they take the recordings from the two that the volunteer already did the ones the volunteer already did.
+### 6. Add recording for previous modes trials.
+### 7. New meeting
 ### ===================================================================================================================================================================
 
 ### Init pygame
@@ -80,15 +83,24 @@ class game1:
 
     ### SHORT GUIDE HERE:
     ### =================
-    ### For this particular loop, add a 'mode' input in which mode 0 is the basic one, mode 1 is single barrier, mode 2 is moving finish line for back-and-forth behavior.  
+    ### For this particular loop, add a 'mode' input in which mode 0 is the basic one, mode 1 is single barrier, mode 2 is moving finish line for back-and-forth behavior, mode 3 will be fully automatic as a control.  
     ### Please note: Mode 0 is no walls, Mode 1 is stationary walls.  You may make additional modes in the future, but these exist only so that they may be called.
     ### Default mode is 0.
     ### TargRepeats is targeted number of repeats, i.e. how many times the finish line is touched before the sound is asked to be evalled.  10 is the default.
     ### soundVolume is the volume of the sound you wish to play, set it anywhere from 0.0->1.0, 0.5 is default
-    ### soundfile is the actual sound file location, ideally as a file type.  
+    ### soundfile is the actual sound file location, ideally as a file type.
 
-    ### enter the new 
-    def gameLoop(self, mode=0, targRepeats=10, soundFileLoc='psychTestSound.mp3', soundVolume=0.5, loop=None):
+    ### NOTES: 
+    ### Have menu for sound estimation come up each time you connect the dot; single shot case where you hear one tone.  Active condition no barrier, active with barrier, nonactive.  One where you go back and forth 10 times.  Habituation.  
+
+    ### Boop then estimate for both active types; 10x back and forths is one factor, another factor is 3 level; amt active control.  2 Passive; one with one without barrier. 2x4 design; sort of confusion matrix.  Data analysis potential.
+    ### May be good to implement some data analysis/graph makers.
+
+    ### 3 factors: Active v passive, barrier vs no barrier, single shot vs non single shot.  Control different loudnesses; equally within each condition.  Same num trials per loudness.  
+    ### enter the new
+    ### singleShot=0 -> after every targRepeats cycle, ask for a sound estimate.  If singleShot=1, then after every success, you'll be asked to measure the sound.  
+        
+    def gameLoop(self, mode=0, targRepeats=10, soundFileLoc='psychTestSound.mp3', soundVolume=0.5, singleShot=0, loop=None):
         ### If you want to add additional gamemodes, please add their identifying number to this list, otherwise it will not work. 
         validModes=[0,1,2]
 
@@ -134,6 +146,9 @@ class game1:
         clock = pygame.time.Clock()
         pygame.font.init()
         self.text_font = pygame.font.SysFont('Console', 16)
+
+        if singleShot:
+            singleShotSoundEsts=[] ### define the list variable to hold the dictionaries for eventual concatenation
 
         ### Define player obj
 
@@ -336,6 +351,7 @@ class game1:
                                 print(f"mode {mode} trials are over.  Move on to next portion.")
                                 pygame.time.delay(finishSoundLen+5) ### waits for the sound file to be done playing prior to quitting the stage.  
                                 running=False
+                                ###Check if single shot variable is a 1 or a zero.  If a 0, then it's only after every few
                             if mode!=2:
                                 finishLineReached=False
                             
@@ -366,33 +382,37 @@ class game1:
         ### V. Important that this goes here.  Allows for the window to close upon the end of the game
         pygame.quit()
 
-        ###Now append the results into a dataframe and output it
+        ### Now append the results into a dataframe and output it
         modeResultsDataframe=pd.DataFrame(tempResults)
+
+        ### Other results, specifically for the estimate values.  See if it can be concatenated on the side
+        
         return modeResultsDataframe
 
 if __name__=='__main__':
     g=game1()
     
     ### Presets
-    gameMode=0
+    gameMode=2
     numTrials=5
     audioFileName='mixkit-censorship-beep-1082.wav'
     soundVol=0.70
     resultsDF=g.gameLoop(gameMode,numTrials,audioFileName,soundVol)
+    print(resultsDF)
 
     ###Now call for the sound selector window
-    volumeSelector=volumeSelectorWindow(audioFileName)
-    estimatedVol=volumeSelector.run()/100
+    #volumeSelector=volumeSelectorWindow(audioFileName)
+    #estimatedVol=volumeSelector.run()/100
 
-    soundDiff=estimatedVol-soundVol ###Measure the absolute difference of the volume of the sound played vs how it was heard by the player.  
+    #soundDiff=estimatedVol-soundVol ###Measure the absolute difference of the volume of the sound played vs how it was heard by the player.  
 
     ### Add extra data to the dataframe
-    resultsDF['Estimated Sound Volume']=estimatedVol
-    resultsDF['Difference between Sound Actual Volume and Estimated Volume']=soundDiff
+    #resultsDF['Estimated Sound Volume']=estimatedVol
+    #resultsDF['Difference between Sound Actual Volume and Estimated Volume']=soundDiff
 
     
     ### Print the full spreadsheet.  
-    with pd.option_context('display.max_rows', None, 'display.max_columns', None, 'display.width', None):
-        print(resultsDF)
+    #with pd.option_context('display.max_rows', None, 'display.max_columns', None, 'display.width', None):
+        #print(resultsDF)
 
     
