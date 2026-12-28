@@ -3,25 +3,25 @@ import pygame
 import random
 import tkinter as tk
 
-class volumeSelectorWindow:
-    def __init__(self, soundFile):
+class volumeSelectorWindow(tk.Toplevel):
+    def __init__(self, master, soundFile):
+        super().__init__(master)
         pygame.mixer.init()
         self.sound=pygame.mixer.Sound(soundFile)
         self.selectedValue=None
 
         ### general
-        self.root = tk.Tk()
-        self.root.title("Match the Volume of the Sound You Have Just Heard")
-        self.root.geometry("750x750")
+        self.title("Match the Volume of the Sound You Have Just Heard")
+        self.geometry("750x750")
 
         ### Slider settings; initially set to a random level
-        tk.Label(self.root,text="Adjust Sound Level:").pack(pady=(15,15))
-        self.slider=tk.Scale(self.root,from_=0,to=100,orient=tk.HORIZONTAL,length=220)
+        tk.Label(self,text="Adjust Sound Level:").pack(pady=(15,15))
+        self.slider=tk.Scale(self,from_=0,to=100,orient=tk.HORIZONTAL,length=220)
         self.slider.set(random.randint(0,100))
         self.slider.pack(pady=5)
 
         ### Frame to hold buttons side-by-side
-        buttonFrame=tk.Frame(self.root)
+        buttonFrame=tk.Frame(self)
         buttonFrame.pack(pady=20)
 
         ### Def play sound button
@@ -42,10 +42,11 @@ class volumeSelectorWindow:
     def confirmSelection(self):
         self.selectedValue=self.slider.get()
         pygame.mixer.quit()
-        self.root.destroy()
+        self.destroy()
 
     def run(self):
-        self.root.mainloop()
+        self.grab_set()
+        self.wait_window()
         return self.selectedValue ### return the selected value for comparison.
 
 if __name__== '__main__':
