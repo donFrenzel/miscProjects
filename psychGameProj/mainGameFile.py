@@ -235,6 +235,7 @@ class game1:
             self.draw()
             currentTime=pygame.time.get_ticks() ### USED FOR BOTH TIME RECS AND FOR THE TIMESTAMPING OF RECORD JSON.
 
+            ### Checks actively for the passive recording (if applicable) if the finishbox has been collided with.  
             passiveCollidedThisFrame=False
             
             for event in pygame.event.get():
@@ -378,18 +379,6 @@ class game1:
                                 #finishLineReached=False
                                 if successCounter>=targRepeats:
                                     print(f"mode {mode} trials are over.  Move on to next portion.")
-                                    ###Record final collision
-                                    '''if recordMoves==1:
-                                        replayData.append({
-                                            'timeMS':currentTime,
-                                            'boxX':box.x,
-                                            'boxY':box.y,
-                                            'finishX':finishBox.x,
-                                            'finishY':finishBox.y,
-                                            'wallUpperH': wallUpper.height,
-                                            'wallLowerY': wallLower.y,
-                                            'wallLowerH': wallLower.height,
-                                            'collided':True})'''
                                     pygame.time.delay(finishSoundLen+5) ### waits for the sound file to be done playing prior to quitting the stage.  
                                     running=False
                                     ###Check if single shot variable is a 1 or a zero.  If a 0, then it's only after every few
@@ -403,9 +392,10 @@ class game1:
                     elif event.type == pygame.MOUSEBUTTONUP:
                         self.mouse_down = False
                         held=False
-                ### FOR PASSIVE RECORDING; CHECK CONDITIONAL
+
+            ### Check whether or not it is recording moves, and record them in a json.  
             if recordMoves==1 and isPassive==0:
-                ### Record frame snapshot information; some is unnecessary
+                ### Record frame snapshot information for use.  
                 frameSnapshot={'timeMS':currentTime,
                             'boxX':box.x,
                             'boxY':box.y,
@@ -417,8 +407,9 @@ class game1:
                             'collided':passiveCollidedThisFrame}
                 replayData.append(frameSnapshot) ### Append to replay data for later jsonification
                     
-            ### RUN PASSIVELY IF THERE IS AN ISPASSIVE
+            ### Run passive mode
             elif isPassive==1:
+                ### Update every item that was updated in every frame exactly as it originally played out.  
                 if frameIndex<len(replayFrames):
                     frame=replayFrames[frameIndex]
                     box.x=frame['boxX']
@@ -433,9 +424,10 @@ class game1:
                     if frame['collided']:
                         finishSound.play()
                         
-                    frameIndex+=1
+                    frameIndex+=1 # advances the frame by one per tick.  Keeps with the frames per second.  
                 else:
-                    pygame.time.delay(finishSoundLen+10)
+                    ### Allow for final sound to complete and then close.  
+                    pygame.time.delay(finishSoundLen+5) 
                     running=False
                     
                     
