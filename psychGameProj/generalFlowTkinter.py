@@ -189,13 +189,27 @@ class Experiment(tk.Tk):
         self.deiconify()
         self.switchFrame(passiveIntro)
 
+    ### UP TO HERE WORKS FULLY
+
+    ### Inactive Barrier nonBarriated Single Shot Introduction
+    def showPassNobarSSIntro(self):
+        self.switchFrame(passNobarSSIntro)
+
     ### Function for inactive nonbarriated single shot
+    def runPassNobarSS(self):
+        pass
 
     ### Function for inactive barriated single shot
+    def runPassBarSS(self):
+        pass
 
     ### Function for inactive nonbarriated multishot
+    def runPassNobarMS(self):
+        pass
 
     ### Function for inactive barriated multishot
+    def runPassBarMS(self):
+        pass
 
     ### Finishing page, with a thank you.  Include further instructions on the next one, which are also present in the README portion.  This will also be a tkinter window.  Hitting a specialized
     ### save button allows for the data to be made into a specialized spreadsheet which is then to be emailed to somebody.  
@@ -450,8 +464,8 @@ class passiveIntro(tk.Frame):
                       justify="center")
         text.pack()
 
-        #continueButton=tk.Button(self,text="Continue",font=("Arial",12),width=15,command=master.runPassNoBarSS)
-        #continueButton.pack(pady=(0,20))
+        continueButton=tk.Button(self,text="Continue",font=("Arial",12),width=15,command=master.showPassNobarSSIntro)
+        continueButton.pack(pady=(0,20))
 
 ### Passive, No Barrier, Single Shot Intro Window
 class passNobarSSIntro(tk.Frame):
