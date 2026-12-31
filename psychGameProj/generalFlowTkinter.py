@@ -52,6 +52,7 @@ class Experiment(tk.Tk):
             generalDF['Est. Sound Vol']=estimatedVol
             generalDF['Estimated Sound Difference']=soundDiff
 
+            ### Automatically concatenates new results onto currently-collected data, and organizes it into those categories.  
             self.resultsDF=pd.concat([self.resultsDF,generalDF],ignore_index=True)
 
     ### Create function to switch the frame to the intro window
@@ -116,13 +117,15 @@ class Experiment(tk.Tk):
 
         gamemode=0 #no barrier
         isSingleShot=1 #Single Shot
-        numTrials=5
+        isPassive=0 #is passive
+        numTrials=5 #def number of trials
+        recordMoves=1 #records moves for later use
         audioFileName='mixkit-censorship-beep-1082.wav'
         soundVol=0.70
         
         for i in range(numTrials):
             g=game1()
-            generalResults=g.gameLoop(gamemode,1,audioFileName,soundVol,1)
+            generalResults=g.gameLoop(gamemode,1,audioFileName,soundVol,isSingleShot,isPassive,recordMoves)
             self.selectVolume(audioFileName,soundVol,generalResults)
 
             if generalResults is False:
@@ -138,13 +141,15 @@ class Experiment(tk.Tk):
 
         gamemode=1
         isSingleShot=1
+        isPassive=0
+        recordMoves=1
         numTrials=5
         audioFileName='mixkit-censorship-beep-1082.wav'
         soundVol=0.70
 
         for i in range(numTrials):
             g=game1()
-            generalResults=g.gameLoop(gamemode,1,audioFileName,soundVol,1)
+            generalResults=g.gameLoop(gamemode,1,audioFileName,soundVol,isSingleShot,isPassive,recordMoves)
             self.selectVolume(audioFileName,soundVol,generalResults)
 
             if generalResults is False:
@@ -160,12 +165,14 @@ class Experiment(tk.Tk):
 
         gamemode=0
         isSingleShot=0
+        isPassive=0
+        recordMoves=1
         numTrials=5
         audioFileName='mixkit-censorship-beep-1082.wav'
         soundVol=0.70
 
         g=game1()
-        generalResults=g.gameLoop(gamemode,numTrials,audioFileName,soundVol,0)
+        generalResults=g.gameLoop(gamemode,numTrials,audioFileName,soundVol,isSingleShot,isPassive,recordMoves)
         self.selectVolume(audioFileName,soundVol,generalResults)
 
         self.deiconify()
@@ -178,12 +185,14 @@ class Experiment(tk.Tk):
 
         gamemode=1
         isSingleShot=0
+        isPassive=0
+        recordMoves=1
         numTrials=5
         audioFileName='mixkit-censorship-beep-1082.wav'
         soundVol=0.70
 
         g=game1()
-        generalResults=g.gameLoop(gamemode,numTrials,audioFileName,soundVol,0)
+        generalResults=g.gameLoop(gamemode,numTrials,audioFileName,soundVol,isSingleShot,isPassive,recordMoves)
         self.selectVolume(audioFileName,soundVol,generalResults)
 
         self.deiconify()
