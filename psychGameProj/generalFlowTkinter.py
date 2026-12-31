@@ -24,6 +24,8 @@ class Experiment(tk.Tk):
         self.currentFrame=None
         self.showIntroWindow()
 
+        self.tutorialFinished=False
+
     def switchFrame(self,frameClass):
         if self.currentFrame is not None:
             self.currentFrame.destroy()
@@ -47,7 +49,7 @@ class Experiment(tk.Tk):
             generalDF=(dataDF.copy()) #avoids pandas errors
 
                 
-            generalDF['Est. Sound Vol']=estimatedVolume
+            generalDF['Est. Sound Vol']=estimatedVol
             generalDF['Estimated Sound Difference']=soundDiff
 
             self.resultsDF=pd.concat([self.resultsDF,generalDF],ignore_index=True)
@@ -79,42 +81,113 @@ class Experiment(tk.Tk):
         
     ### Practice Rounds of the simple active no barrier (2x single shot) (2x but with the shot at the end)
     def runPracticeVersion(self):
+        ### DO NOT CHANGE; these help the general flow to be better. 
         self.withdraw()
         self.update()
 
         ### Define initial practice variables
-        gamemodes=[0,1,0,1]
-        isSingleShot=[0,0,1,1]
-        numTrials=[1,1,2,2]
+        gamemodes=[0,1,0,1] ### Gamemode inputs for the game
+        isSingleShot=[0,0,1,1] ### Whether or not it gets one after every single test or not.
+        numTrials=[1,1,2,2] ### Total num trials per gamemode.  
         audioFileName='mixkit-censorship-beep-1082.wav'
         soundVol=0.70
 
         for i in range(len(gamemodes)):
             g=game1()
-            generalResults=g.gameLoop(gamemodes[i],numTrials[i],audioFileName,soundVol)
+            generalResults=g.gameLoop(gamemodes[i],numTrials[i],audioFileName,soundVol,0)
             self.selectVolume(audioFileName,soundVol,generalResults,1)                
 
             if generalResults is False:
                break
-
-            self.deiconify()
-
-         ### Call a switchframe here   
             
+        self.deiconify()
+        ### Used for tracking
+        self.tutorialFinished=True
+        self.switchFrame(practiceWindow)
 
-        ###Now nonsingle trials
+    ### Function to introduce active no barrier single shot
+    def showActNobarSSIntro(self):
+        self.switchFrame(actNobarSSIntro)
+            
+    ### Function for active no barrier single shot (Act,Nobar,SS)
+    def runActNobarSS(self):
+        self.withdraw()
+        self.update()
 
-    ### Function for introducing the active no barrier single shot
+        gamemode=0 #no barrier
+        isSingleShot=1 #Single Shot
+        numTrials=5
+        audioFileName='mixkit-censorship-beep-1082.wav'
+        soundVol=0.70
+        
+        for i in range(numTrials):
+            g=game1()
+            generalResults=g.gameLoop(gamemode,1,audioFileName,soundVol,1)
+            self.selectVolume(audioFileName,soundVol,generalResults)
 
-    ### Function for active no barrier non single shot
-
-    ### Introduce Barriers portion (tkinter window)
-
+            if generalResults is False:
+                break
+        self.deiconify()
+        ### Go to next frame; intro is part of this; copypaste it all.  
+        self.switchFrame(actBarSSIntro)
+        
     ### Function for active barriers single shot
+    def runActBarSS(self):
+        self.withdraw()
+        self.update()
 
-    ### Function for active barriers nonsingle shot
+        gamemode=1
+        isSingleShot=1
+        numTrials=5
+        audioFileName='mixkit-censorship-beep-1082.wav'
+        soundVol=0.70
 
-    ### Introduce inactive (tkinter window)
+        for i in range(numTrials):
+            g=game1()
+            generalResults=g.gameLoop(gamemode,1,audioFileName,soundVol,1)
+            self.selectVolume(audioFileName,soundVol,generalResults)
+
+            if generalResults is False:
+                break
+        self.deiconify()
+        ### Go to next frame; intro is part of this; copypaste it all.  
+        self.switchFrame(actNobarMSIntro)
+
+    ### Function for active nonbarrier multishot
+    def runActNobarMS(self):
+        self.withdraw()
+        self.update()
+
+        gamemode=0
+        isSingleShot=0
+        numTrials=5
+        audioFileName='mixkit-censorship-beep-1082.wav'
+        soundVol=0.70
+
+        g=game1()
+        generalResults=g.gameLoop(gamemode,numTrials,audioFileName,soundVol,0)
+        self.selectVolume(audioFileName,soundVol,generalResults)
+
+        self.deiconify()
+        self.switchFrame(actBarMSIntro)
+
+    ### Function for active barriers multishot
+    def runActBarMS(self):
+        self.withdraw()
+        self.update()
+
+        gamemode=1
+        isSingleShot=0
+        numTrials=5
+        audioFileName='mixkit-censorship-beep-1082.wav'
+        soundVol=0.70
+
+        g=game1()
+        generalResults=g.gameLoop(gamemode,numTrials,audioFileName,soundVol,0)
+        self.selectVolume(audioFileName,soundVol,generalResults)
+
+        self.deiconify()
+        self.switchFrame(passiveIntro)
 
     ### Function for inactive nonbarriated single shot
 
@@ -124,8 +197,12 @@ class Experiment(tk.Tk):
 
     ### Function for inactive barriated multishot
 
-    ### Finishing page, with a thank you.  Include further instructions on the next one, which are also present in the README portion.  This will also be a tkinter window
-            
+    ### Finishing page, with a thank you.  Include further instructions on the next one, which are also present in the README portion.  This will also be a tkinter window.  Hitting a specialized
+    ### save button allows for the data to be made into a specialized spreadsheet which is then to be emailed to somebody.  
+
+    ### Create a function in the game fule that actively saves all of the data from game inputs (toggle setting with specific filename, then a mode which requires a file input,
+    ### and after having the file input will function.  
+        
 ### Object class for introduction window; inherits from initial window and allows for a general frame of modularity.  
 class introductionWindow(tk.Frame):
     def __init__(self,master):
@@ -275,6 +352,7 @@ class practiceWindow(tk.Frame):
         title.pack()
 
         bodyText=tk.Label(
+            self,
             text = ("Your objective is to move the red square from the right side of the screen to the finish line on the left, upon contact a sound will play and you will be asked to measure it."
             "You will complete that task three times: For the first, you will be asked right away to estimate the sound's loudness; for the second and third, you will be asked to measure the sound"
             " only after the third trial has been completed.  Next, you will complete the same task, but with a barrier.  It will have the same pattern."),
@@ -284,8 +362,121 @@ class practiceWindow(tk.Frame):
         bodyText.pack()
 
         ###button to activate master.command for running the first version of the game.
-        continueButton=tk.Button(self,text="Continue",font=("Arial",12),width=15,command=master.runPracticeVersion)
+        if self.master.tutorialFinished==False:
+            continueButton=tk.Button(self,text="Continue",font=("Arial",12),width=15,command=master.runPracticeVersion)
+            continueButton.pack(pady=(0,20))
+        else:
+            nextButton=tk.Button(self,text="Next",font=("Arial",12),width=15,command=master.showActNobarSSIntro)
+            nextButton.pack(pady=(0,20))
+
+### Active, No Barrier, Single Shot Intro Window
+class actNobarSSIntro(tk.Frame):
+    def __init__(self,master):
+        super().__init__(master)
+        master.title("Introduction to Active, No Barrier, Single Shot")
+
+        text=tk.Label(self,
+                       text=("Your objective is to move the red square to the finish line on the other side.  Please do this as quick as possible.  After each run you will be asked "
+                             "to estimate the volume of the sound you heard.  There will be X total trials"),
+                       font=("Arial",12),
+                       wraplength=720,
+                       justify="center")
+        text.pack()
+
+        continueButton=tk.Button(self,text="Continue",font=("Arial",12),width=15,command=master.runActNobarSS)
         continueButton.pack(pady=(0,20))
+
+### Active, Barrier, Single Shot Intro Window
+class actBarSSIntro(tk.Frame):
+    def __init__(self,master):
+        super().__init__(master)
+        master.title("Introduction to Active, Barrier, Single Shot")
+
+        text=tk.Label(self,
+                      text=("Your objective is the same as before, except there is now a barrier which you cannot touch without being sent back.  Please reach the finish line as soon as possible"),
+                      font=("Arial",12),
+                      wraplength=720,
+                      justify="center")
+        text.pack()
+
+        continueButton=tk.Button(self,text="Continue",font=("Arial",12),width=15,command=master.runActBarSS)
+        continueButton.pack(pady=(0,20))
+        
+
+### Active, No Barrier, Multi Shot Intro Window
+class actNobarMSIntro(tk.Frame):
+    def __init__(self,master):
+        super().__init__(master)
+        master.title("Introduction to Active, No Barrier, Multi-shot")
+
+        text=tk.Label(self,
+                      text=("Your objective remains the same.  This has no barrier, however you will only be asked to estimate the sound you heard after completing 5 trials."),
+                      font=("Arial",12),
+                      wraplength=720,
+                      justify="center")
+        text.pack()
+
+        continueButton=tk.Button(self,text="Continue",font=("Arial",12),width=15,command=master.runActNobarMS)
+        continueButton.pack(pady=(0,20))
+        
+
+### Active, Barrier, Multi Shot Intro Window
+class actBarMSIntro(tk.Frame):
+    def __init__(self,master):
+        super().__init__(master)
+        master.title("Introduction to Active, Barrier, Multi-shot")
+
+        text=tk.Label(self,
+                      text=("Your objective remains the same.  This has a barrier.  As previously, you will only be asked to estimate the sound you heard after completing 5 trials."),
+                      font=("Arial",12),
+                      wraplength=720,
+                      justify="center")
+        text.pack()
+
+        continueButton=tk.Button(self,text="Continue",font=("Arial",12),width=15,command=master.runActBarMS)
+        continueButton.pack(pady=(0,20))
+
+### Introduce Passive Modes
+class passiveIntro(tk.Frame):
+    def __init__(self,master):
+        super().__init__(master)
+        master.title("Introduction to Passive Challenges")
+
+        text=tk.Label(self,
+                      text=("You will now be given a different objective: An AI is now in control of the red square, you will be asked to watch, and then, when it completes the challenge"
+                            ", estimate the volume of the sound it made."),
+                      font=("Arial",12),
+                      wraplength=720,
+                      justify="center")
+        text.pack()
+
+        #continueButton=tk.Button(self,text="Continue",font=("Arial",12),width=15,command=master.runPassNoBarSS)
+        #continueButton.pack(pady=(0,20))
+
+### Passive, No Barrier, Single Shot Intro Window
+class passNobarSSIntro(tk.Frame):
+    def __init__(self,master):
+        super().__init__(master)
+        master.title("Introduction to Passive, No Barrier, Single Shot")
+
+        
+### Passive, Barrier, Single Shot Intro Window
+class passBarSSIntro(tk.Frame):
+    def __init__(self,master):
+        super().__init__(master)
+        master.title("Introduction to Passive, Barrier, Single Shot")
+
+### Passive, No Barrier, Multi Shot Intro Window
+class passNobarMSIntro(tk.Frame):
+    def __init__(self,master):
+        super().__init__(master)
+        master.title("Introduction to Passive, No Barrier, Multi Shot")
+
+### Passive, Barrier, Multi Shot Intro Window 
+class passBarMSIntro(tk.Frame):
+    def __init__(self,master):
+        super().__init__(master)
+        master.title("Introduction to Passive, Barrier, Multi Shot")   
 
 def main():
     flow=Experiment()
