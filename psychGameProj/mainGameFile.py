@@ -98,9 +98,13 @@ class game1:
 
     ### 3 factors: Active v passive, barrier vs no barrier, single shot vs non single shot.  Control different loudnesses; equally within each condition.  Same num trials per loudness.  
     ### enter the new
-    ### singleShot=0 -> after every targRepeats cycle, ask for a sound estimate.  If singleShot=1, then after every success, you'll be asked to measure the sound.  
+    ### singleShot=0 -> after every targRepeats cycle, ask for a sound estimate.  If singleShot=1, then after every success, you'll be asked to measure the sound.
+
+    ### Added isPassive to check whether or not the system is passive.  Will add a new one to check whether or not it should record the moves.
+        # - Added recordMoves=0 as a default value.  In essence, if the moves of the player are to be recorded, they will be recorded into a file with a filename that is according.
+        # - Added passiveFilename=None as a default value.  It is only for the stored nonpassive player moves for later reuse.  
         
-    def gameLoop(self, mode=0, targRepeats=10, soundFileLoc='psychTestSound.mp3', soundVolume=0.5, singleShot=0, loop=None):
+    def gameLoop(self, mode=0, targRepeats=10, soundFileLoc='psychTestSound.mp3', soundVolume=0.5, singleShot=0, isPassive=0, recordMoves=0, passiveFilename=None, loop=None):
         ### If you want to add additional gamemodes, please add their identifying number to this list, otherwise it will not work. 
         validModes=[0,1,2]
 
@@ -310,11 +314,13 @@ class game1:
                             #trialTimeRecs.append(totalTimeSinceLast) ### and add it to the list. 
                             ### Record data into a row dictionary
                             singleTrialData={'mode':mode,
-                                            'Trial Number':successCounter+1,
-                                            'Seconds Elapsed': round(totalTimeSinceLast,3),
-                                            'Number of Barrier Collisions': barrierCollCounter,
-                                            'Sound Length (ms)': finishSoundLen,
-                                            'Sound Volume (0-100)':soundVolume}
+                                             'single shot':singleShot,
+                                             'passive':isPassive,
+                                             'Trial Number':successCounter+1,
+                                             'Seconds Elapsed': round(totalTimeSinceLast,3),
+                                             'Number of Barrier Collisions': barrierCollCounter,
+                                             'Sound Length (ms)': finishSoundLen,
+                                             'Sound Volume (0-100)':soundVolume}
                             tempResults.append(singleTrialData) #append for later use 
                             
                             ###Playsound
