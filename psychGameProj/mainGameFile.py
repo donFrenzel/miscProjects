@@ -1,5 +1,5 @@
 ###|===============================|###
-###|         psychGame v2          |###
+###|         psychGame v3          |###
 ###|Programmed by Don Frenzel, 2026|###
 ###|===============================|###
 
@@ -8,10 +8,12 @@
 ###Imports
 import pygame
 import os
+import time
+import json # json for storing a game's locations. 
 import random
 import numpy as np
-import time
-import pandas as pd ### Pandas for dataframe construction.  
+import pandas as pd ### Pandas for dataframe construction.
+
 from pygame import gfxdraw
 from pathlib import Path
 
@@ -31,18 +33,16 @@ from soundEstimatorTkinter import volumeSelectorWindow
 
 ### NEW TO DO:
 ### 1. Make it so that you're constantly moving right to left; once barrier hit, return to right side.  Goal stays in place, but blips briefly to show contact.  X
-### 2. Implement general script from discord. 
+### 2. Implement general script from discord. X
 ### 3. Mode 2 (Moving goalline) X
 ### 4. Texture Finishline -> move finishline to the right and then add an extra rect to act as collision box.
-### 5. Add Passive Modes; they take the recordings from the two that the volunteer already did the ones the volunteer already did.
+### 5. Add Passive Modes; they take the recordings from the two that the volunteer already did the ones the volunteer already did. X (system now in place).  
 ### 6. Add recording for previous modes trials.
 ### 7. New meeting
 ### ===================================================================================================================================================================
 
 ### Init pygame
 pygame.init()
-
-### Define the color library (if you wish)
 
 ### Define the window
 class game1:
@@ -118,13 +118,21 @@ class game1:
         ### For the small wait that exists between collision & general timing
         waitTime=0
         
-        ### temporary results list:
-        tempResults=[]
+        ### temporary results list; list of dicts.
+        tempResults=[]        
 
         ### Raise error if the mode is nonexistant.
         if mode not in validModes:
             ###Error condition.
             raise TypeError(f"Expected mode entry to be from existing list of modes, got mode={mode} instead.")
+
+        ### Raise an error if record is true and passiveFilename is not none.
+        if recordMoves==1 and isPassive==1:
+            raise TypeError(f"Recording moves and instituting passive mode is not allowed; got recordMoves={recordMoves} and isPassive={isPassive}.")
+
+        ### Raise error if no file is provided for passive mode
+        if isPassive==1 and passiveFilename is None:
+            raise TypeError(f"Cannot run passive mode without a recording json file.")
 
         ### Raise error if the sound is not the expected type.  
         soundFilePath= Path(soundFileLoc)
@@ -139,7 +147,17 @@ class game1:
         finishSound=pygame.mixer.Sound(soundFilePath)
 
         ###get sound effect length
-        finishSoundLen=int(finishSound.get_length()*1000) ### int sets it to milliseconds.  
+        finishSoundLen=int(finishSound.get_length()*1000) ### int sets it to milliseconds.
+
+        ### PASSIVE MODE:  Check isPassive and that the replay file is not none.
+        if isPassive==1:
+            with open(passiveFilename,'r') as replayFile:
+                replayFrames=json.load(replayFile)
+            frameIndex=0
+        ### FOR PASSIVE RECORDING, since passive is not on.  
+        else:
+            replayData=[]
+            startingTime=pygame.time.get_ticks()
 
         self.screen=pygame.display.set_mode((self.width, self.height))
         ###set bounding box for movement
@@ -191,7 +209,7 @@ class game1:
         finishBoxX=0
         finishBoxY=0
 
-        ###Def
+        ###Def the finishline box.  MOVE THIS OVER FOR FINAL VERSION
         finishBox=pygame.Rect(0,0,50,750)
 
         ###Texture the finishbox
@@ -211,165 +229,216 @@ class game1:
 
         ### Time var.  
         startTime=pygame.time.get_ticks()
-        
+
+        ### MAIN GAMELOOP
         while running:
             self.draw()
-            currentTime=pygame.time.get_ticks()
+            currentTime=pygame.time.get_ticks() ### USED FOR BOTH TIME RECS AND FOR THE TIMESTAMPING OF RECORD JSON.
+
+            passiveCollidedThisFrame=False
             
             for event in pygame.event.get():
                 #### Quit program if window is closed
                 if event.type == pygame.QUIT:
                     running = False
                     return False
-                    
-                ### Handle mouse events
-                elif event.type == pygame.MOUSEBUTTONDOWN: ###If any mouse buttons are clicked/pressed.
-                    ### If mouse button down
-                    if event.button == 1:
-                        #### Left click
-                        x, y = pygame.mouse.get_pos()
-                        x0, y0 = self.offset
-                        self.mouseLast = (x-x0*self.zoom, y-y0*self.zoom)
-                        self.mouseDown = True
 
-                        ###Checks if player char is in line with everybody else
-                        if box.collidepoint(event.pos):
-                            held=True
-                            mouseX,mouseY=event.pos
-                            boxOffsetX=box.x-mouseX
-                            boxOffsetY=box.y-mouseY
-                        
-                    if event.button == 4:
-                        #### Mouse wheel up
-                        self.zoom *=  (self.zoom**2+self.zoom/4+1) / (self.zoom**2+1)
-                        
-                    if event.button == 5:
-                        ### Mouse wheel down
-                        self.zoom *= (self.zoom**2+1) / (self.zoom**2+self.zoom/4+1)
-                        
-                elif event.type == pygame.MOUSEMOTION and held is not False:
-                    #### Drag the box with the miuse
-                    if self.mouseDown and held==True:
-                        mouseX,mouseY=pygame.mouse.get_pos()
-                        targetX=mouseX+boxOffsetX
-                        targetY=mouseY+boxOffsetY
-                    
-                        ### Add extra box collision here
-                        ### Collision for X Axis with any barriers
-                        changeX=targetX-box.x
-                        box.x=targetX
-                        for wall in walls:
-                            if box.colliderect(wall):
-                                if changeX>0:
-                                    box.right=wall.left
-                                if changeX<0:
-                                    box.left=wall.right
-                                ### Increase counter
-                                barrierCollCounter+=1
-                                ###This accounts for split second; now teleport back to spawn
-                                ### Add an if statement checking the x location of the finish box; if it is on one side, make sure the player returns to the side they "started" from.
-                                if finishBox.x<375:
-                                    box.x=710
-                                else:
-                                    box.x=10
-                                #box.y=random.randint(40,720)
-                                ###Need force mouse release
-                                self.mouseDown=False
-                                
+                if not isPassive:    
+                    ### Handle mouse events
+                    if event.type == pygame.MOUSEBUTTONDOWN: ###If any mouse buttons are clicked/pressed.
+                        ### If mouse button down
+                        if event.button == 1:
+                            #### Left click
+                            x, y = pygame.mouse.get_pos()
+                            x0, y0 = self.offset
+                            self.mouseLast = (x-x0*self.zoom, y-y0*self.zoom)
+                            self.mouseDown = True
 
-                        ### Collision for Y Axis with any barriers
-                        changeY=targetY-box.y
-                        box.y=targetY
-                        for wall in walls:
-                            if box.colliderect(wall):
-                                if changeY>0:
-                                    box.bottom=wall.top
-                                if changeY<0:
-                                    box.top=wall.bottom
-                                barrierCollCounter+=1
-                                if finishBox.x<375:
-                                    box.x=710
-                                else:
-                                    box.x=10 ### Only applicable in mode 1 if necessary.  
-                                #box.y=random.randint(40,720)
-                                self.mouseDown=False
-
-                        
-                        ### Finish line collision
-                        if box.colliderect(finishBox) and finishLineReached==False: ###Reset gap. 
-                            finishLineReached=True
-                            ### Play sound effect from sound file.
-                            ###Need wait duration: ~1 or 1/2 seconds.
-                            finishSound.play()
-                            if mode!=2:    
-                                box.x=700
-                                box.y=random.randint(50,710) ### Alternatively, if you want the respawn loc to be the same through the instance, set equal to playerStartY.
-                                self.mouseDown=False ### VERY IMPORTANT; make sure you keep this here.  
-                                
-                            ### Collect time data
-                            totalTimeSinceLast=(currentTime-startTime)/1000 ### Div by 1000 to get seconds from pure ticks
-                            ### Reset timers + counters
-                            startTime=currentTime #reset start time.
-                                
-                            #trialTimeRecs.append(totalTimeSinceLast) ### and add it to the list. 
-                            ### Record data into a row dictionary
-                            singleTrialData={'mode':mode,
-                                             'single shot':singleShot,
-                                             'passive':isPassive,
-                                             'Trial Number':successCounter+1,
-                                             'Seconds Elapsed': round(totalTimeSinceLast,3),
-                                             'Number of Barrier Collisions': barrierCollCounter,
-                                             'Sound Length (ms)': finishSoundLen,
-                                             'Sound Volume (0-100)':soundVolume}
-                            tempResults.append(singleTrialData) #append for later use 
+                            ###Checks if player char is in line with everybody else
+                            if box.collidepoint(event.pos):
+                                held=True
+                                mouseX,mouseY=event.pos
+                                boxOffsetX=box.x-mouseX
+                                boxOffsetY=box.y-mouseY
                             
-                            ###Playsound
-                            ###Increase success counter.
-                            successCounter+=1
-                            barrierCollCounter=0
-                            borderCollCounter=0
+                        if event.button == 4:
+                            #### Mouse wheel up
+                            self.zoom *=  (self.zoom**2+self.zoom/4+1) / (self.zoom**2+1)
+                            
+                        if event.button == 5:
+                            ### Mouse wheel down
+                            self.zoom *= (self.zoom**2+1) / (self.zoom**2+self.zoom/4+1)
+                            
+                    elif event.type == pygame.MOUSEMOTION and held is not False:
+                        #### Drag the box with the miuse
+                        if self.mouseDown and held==True:
+                            mouseX,mouseY=pygame.mouse.get_pos()
+                            targetX=mouseX+boxOffsetX
+                            targetY=mouseY+boxOffsetY
+                        
+                            ### Add extra box collision here
+                            ### Collision for X Axis with any barriers
+                            changeX=targetX-box.x
+                            box.x=targetX
+                            for wall in walls:
+                                if box.colliderect(wall):
+                                    if changeX>0:
+                                        box.right=wall.left
+                                    if changeX<0:
+                                        box.left=wall.right
+                                    ### Increase counter
+                                    barrierCollCounter+=1
+                                    ###This accounts for split second; now teleport back to spawn
+                                    ### Add an if statement checking the x location of the finish box; if it is on one side, make sure the player returns to the side they "started" from.
+                                    if finishBox.x<375:
+                                        box.x=710
+                                    else:
+                                        box.x=10
+                                    #box.y=random.randint(40,720)
+                                    ###Need force mouse release
+                                    self.mouseDown=False
+                                    
 
-                            ### Reset gap in the wall.
-                            if mode==1 or mode==2:
-                                newUpperHeight=random.randint(75,675)
-                                newLowerStart=newUpperHeight+50
-                                newLowerHeight=750-newLowerStart
+                            ### Collision for Y Axis with any barriers
+                            changeY=targetY-box.y
+                            box.y=targetY
+                            for wall in walls:
+                                if box.colliderect(wall):
+                                    if changeY>0:
+                                        box.bottom=wall.top
+                                    if changeY<0:
+                                        box.top=wall.bottom
+                                    barrierCollCounter+=1
+                                    if finishBox.x<375:
+                                        box.x=710
+                                    else:
+                                        box.x=10 ### Only applicable in mode 1 if necessary.  
+                                    #box.y=random.randint(40,720)
+                                    self.mouseDown=False
 
-                                wallUpper.height=newUpperHeight
-                                wallLower.y=newLowerStart
-                                wallLower.height=newLowerHeight
+                            
+                            ### Finish line collision
+                            if box.colliderect(finishBox) and finishLineReached==False: ###Reset gap. 
+                                finishLineReached=True
+                                passiveCollidedThisFrame=True    
+                                ### Play sound effect from sound file.
+                                ###Need wait duration: ~1 or 1/2 seconds.
+                                finishSound.play()
+                                if mode!=2:    
+                                    box.x=700
+                                    box.y=random.randint(50,710) ### Alternatively, if you want the respawn loc to be the same through the instance, set equal to playerStartY.
+                                    self.mouseDown=False ### VERY IMPORTANT; make sure you keep this here.  
+                                    
+                                ### Collect time data
+                                totalTimeSinceLast=(currentTime-startTime)/1000 ### Div by 1000 to get seconds from pure ticks
+                                ### Reset timers + counters
+                                startTime=currentTime #reset start time.
+                                    
+                                #trialTimeRecs.append(totalTimeSinceLast) ### and add it to the list. 
+                                ### Record data into a row dictionary
+                                singleTrialData={'mode':mode,
+                                                 'single shot':singleShot,
+                                                 'passive':isPassive,
+                                                 'Trial Number':successCounter+1,
+                                                 'Seconds Elapsed': round(totalTimeSinceLast,3),
+                                                 'Number of Barrier Collisions': barrierCollCounter,
+                                                 'Sound Length (ms)': finishSoundLen,
+                                                 'Sound Volume (0-100)':soundVolume}
+                                tempResults.append(singleTrialData) #append for later use 
+                                
+                                ###Playsound
+                                ###Increase success counter.
+                                successCounter+=1
+                                barrierCollCounter=0
+                                borderCollCounter=0
 
-                            ### Move the finish line back and forth
-                            if mode==2:
-                                if finishLineReached and finishBox.x==0:
-                                    finishBox.x=700
+                                ### Reset gap in the wall.
+                                if mode==1 or mode==2:
+                                    newUpperHeight=random.randint(75,675)
+                                    newLowerStart=newUpperHeight+50
+                                    newLowerHeight=750-newLowerStart
+
+                                    wallUpper.height=newUpperHeight
+                                    wallLower.y=newLowerStart
+                                    wallLower.height=newLowerHeight
+
+                                ### Move the finish line back and forth
+                                if mode==2:
+                                    if finishLineReached and finishBox.x==0:
+                                        finishBox.x=700
+                                        finishLineReached=False
+                                    
+                                    elif finishLineReached and finishBox.x==700:
+                                        finishBox.x=0
+                                        finishLineReached=False
+                                    self.mousedown=False
+                                
+                                                
+                                ### Check to see if the targeted number of trials has been reached.  If so, boot the player out and onto the next portion of the script
+                                #finishLineReached=False
+                                if successCounter>=targRepeats:
+                                    print(f"mode {mode} trials are over.  Move on to next portion.")
+                                    ###Record final collision
+                                    '''if recordMoves==1:
+                                        replayData.append({
+                                            'timeMS':currentTime,
+                                            'boxX':box.x,
+                                            'boxY':box.y,
+                                            'finishX':finishBox.x,
+                                            'finishY':finishBox.y,
+                                            'wallUpperH': wallUpper.height,
+                                            'wallLowerY': wallLower.y,
+                                            'wallLowerH': wallLower.height,
+                                            'collided':True})'''
+                                    pygame.time.delay(finishSoundLen+5) ### waits for the sound file to be done playing prior to quitting the stage.  
+                                    running=False
+                                    ###Check if single shot variable is a 1 or a zero.  If a 0, then it's only after every few
+                                if mode!=2:
                                     finishLineReached=False
                                 
-                                elif finishLineReached and finishBox.x==700:
-                                    finishBox.x=0
-                                    finishLineReached=False
-                                self.mousedown=False
-                                
-                                            
-                            ### Check to see if the targeted number of trials has been reached.  If so, boot the player out and onto the next portion of the script
-                            #finishLineReached=False
-                            if successCounter>=targRepeats:
-                                print(f"mode {mode} trials are over.  Move on to next portion.")
-                                pygame.time.delay(finishSoundLen+5) ### waits for the sound file to be done playing prior to quitting the stage.  
-                                running=False
-                                ###Check if single shot variable is a 1 or a zero.  If a 0, then it's only after every few
-                            if mode!=2:
-                                finishLineReached=False
+                            ###Keeps it from going beyond the walls
+                            box.clamp_ip(screenRect) 
                             
-                        ###Keeps it from going beyond the walls
-                        box.clamp_ip(screenRect) 
+                    ### Check if the player unclicks.  
+                    elif event.type == pygame.MOUSEBUTTONUP:
+                        self.mouse_down = False
+                        held=False
+                ### FOR PASSIVE RECORDING; CHECK CONDITIONAL
+            if recordMoves==1 and isPassive==0:
+                ### Record frame snapshot information; some is unnecessary
+                frameSnapshot={'timeMS':currentTime,
+                            'boxX':box.x,
+                            'boxY':box.y,
+                            'finishX':finishBox.x,
+                            'finishY':finishBox.y,
+                            'wallUpperH': wallUpper.height,
+                            'wallLowerY': wallLower.y,
+                            'wallLowerH': wallLower.height,
+                            'collided':passiveCollidedThisFrame}
+                replayData.append(frameSnapshot) ### Append to replay data for later jsonification
+                    
+            ### RUN PASSIVELY IF THERE IS AN ISPASSIVE
+            elif isPassive==1:
+                if frameIndex<len(replayFrames):
+                    frame=replayFrames[frameIndex]
+                    box.x=frame['boxX']
+                    box.y=frame['boxY']
+                    finishBox.x=frame['finishX']
+                    finishBox.y=frame['finishY']
+                    wallUpper.height=frame['wallUpperH']
+                    wallLower.y=frame['wallLowerY']
+                    wallLower.height=frame['wallLowerH']
+
+                    ### Checks if a collision occurs so that it can play the sound nice and proper.
+                    if frame['collided']:
+                        finishSound.play()
                         
-                ### Check if the player unclicks.  
-                elif event.type == pygame.MOUSEBUTTONUP:
-                    self.mouse_down = False
-                    held=False
-                ###
-            
+                    frameIndex+=1
+                else:
+                    pygame.time.delay(finishSoundLen+10)
+                    running=False
+                    
+                    
             ###redraw the rectangle in its new position frame by frame and updat time and speeds, etc. 
             for wall in walls:
                 pygame.draw.rect(self.screen,(100,0,100),wall)
@@ -391,7 +460,24 @@ class game1:
         ### Now append the results into a dataframe and output it
         modeResultsDataframe=pd.DataFrame(tempResults)
 
-        ### Other results, specifically for the estimate values.  See if it can be concatenated on the side
+        ### Other results, specifically for the estimate values.  See if it can be concatenated on the side.
+        ### PASSIVE RECORDING CONDITIONAL.  SWAP FILE NAME.        
+        if recordMoves==1:
+            ###DON'T WORRY ABOUT ISPASSIVE; ALREADY TAKEN CARE OF AS ERROR.
+            if mode==0:
+                if targRepeats==1:
+                    jsonFilename='active_nobarrier_singleshot_recording.json'
+                elif targRepeats>1:
+                    jsonFilename='active_nobarrier_multishot_recording.json'
+            else: #mode is 1; barriers
+                if targRepeats==1:
+                    jsonFilename='active_barrier_singleshot_recording.json'
+                elif targRepeats>1:
+                    jsonFilename='active_barrier_multishot_recording.json'
+
+            ### Save data when game is finished, ready for export in the folder.  
+            with open(jsonFilename,'w') as file:
+                json.dump(replayData,file,indent=2)
         
         return modeResultsDataframe
 
@@ -399,13 +485,21 @@ if __name__=='__main__':
     g=game1()
     
     ### Presets
-    gameMode=2
+    gameMode=1
     numTrials=5
     audioFileName='mixkit-censorship-beep-1082.wav'
     soundVol=0.70
-    resultsDF=g.gameLoop(gameMode,numTrials,audioFileName,soundVol)
+    singleShot=0
+    isPassive=0
+    recordMoves=1
+    passiveFilename='active_barrier_multishot_recording.json'
+    ### To test: First run recordMoves=1, isPassive=0, and nothing in passiveFilename (keep singleshot=0 and gamemode=1 as is).  
+    ###          Then run it with recordMoves=0,isPassive=0 and leave the other ones alone  Then use the same line but with passiveFilename being the one provided.
+    ###          It should now run with your previous moves as inputs.
+    
+    resultsDF=g.gameLoop(gameMode,numTrials,audioFileName,soundVol,singleShot,isPassive,recordMoves)
+    #resultsDF=g.gameLoop(gameMode,numTrials,audioFileName,soundVol,singleShot,isPassive,recordMoves,passiveFilename)
     print(resultsDF)
-
     ###Now call for the sound selector window
     #volumeSelector=volumeSelectorWindow(audioFileName)
     #estimatedVol=volumeSelector.run()/100
