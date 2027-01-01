@@ -617,6 +617,13 @@ class passBarMSIntro(tk.Frame):
         super().__init__(master)
         master.title("Introduction to Passive, Barrier, Multi Shot")
 
+        text=tk.Label(self,
+                      text="You will watch the AI solve the puzzle with a barrier, and, following the round of solutions, you will be asked to estimate the volume of the sound.",
+                      font=("Arial",12),
+                      wraplength=720,
+                      justify="center")
+        text.pack()
+
         continueButton=tk.Button(self,text="Continue",font=("Arial",12),width=15,command=master.runPassBarMS)
         continueButton.pack(pady=(0,20))
 
