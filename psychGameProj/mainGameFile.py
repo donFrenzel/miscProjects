@@ -136,7 +136,7 @@ class game1:
 
         ### Raise error if the sound is not the expected type.  
         soundFilePath= Path(soundFileLoc)
-        isWav=soundFilePath.suffix.lower()==".wav" or ".mp3"
+        isWav=soundFilePath.suffix.lower() in (".wav",".mp3")
         
         if isWav==False:
             raise TypeError(f"Sound file provided is not of desired type, '.mp3' or '.wav'.  Please check before running")
@@ -401,10 +401,11 @@ class game1:
                             'boxY':box.y,
                             'finishX':finishBox.x,
                             'finishY':finishBox.y,
-                            'wallUpperH': wallUpper.height,
-                            'wallLowerY': wallLower.y,
-                            'wallLowerH': wallLower.height,
+                            'wallUpperH': wallUpper.height if mode==1 else 0,
+                            'wallLowerY': wallLower.y if mode==1 else 0,
+                            'wallLowerH': wallLower.height if mode==1 else 0,
                             'collided':passiveCollidedThisFrame}
+                
                 replayData.append(frameSnapshot) ### Append to replay data for later jsonification
                     
             ### Run passive mode
@@ -416,9 +417,11 @@ class game1:
                     box.y=frame['boxY']
                     finishBox.x=frame['finishX']
                     finishBox.y=frame['finishY']
-                    wallUpper.height=frame['wallUpperH']
-                    wallLower.y=frame['wallLowerY']
-                    wallLower.height=frame['wallLowerH']
+
+                    if mode==1 or mode==2:
+                        wallUpper.height=frame['wallUpperH']
+                        wallLower.y=frame['wallLowerY']
+                        wallLower.height=frame['wallLowerH']
 
                     ### Checks if a collision occurs so that it can play the sound nice and proper.
                     if frame['collided']:
@@ -458,16 +461,30 @@ class game1:
             ###DON'T WORRY ABOUT ISPASSIVE; ALREADY TAKEN CARE OF AS ERROR.
             if mode==0:
                 if targRepeats==1:
-                    jsonFilename='active_nobarrier_singleshot_recording.json'
+                    jsonFilename='active_nobarrier_singleshot_recording'
                 elif targRepeats>1:
-                    jsonFilename='active_nobarrier_multishot_recording.json'
+                    jsonFilename='active_nobarrier_multishot_recording'
             else: #mode is 1; barriers
                 if targRepeats==1:
-                    jsonFilename='active_barrier_singleshot_recording.json'
+                    jsonFilename='active_barrier_singleshot_recording'
                 elif targRepeats>1:
-                    jsonFilename='active_barrier_multishot_recording.json'
+                    jsonFilename='active_barrier_multishot_recording'
 
+            ### For repeated trials where it is single shot, there may be many passively recorded files for single shot instances, so it is prudent to add a numbering system;
+            ### they will always be numbered starting with 1. 
+            fileRepeatCounter=1
+            fileFound=True
+
+            while fileFound==True:
+                newFilename=jsonFilename+str(fileRepeatCounter)
+                if Path(newFilename+'.json').is_file():
+                    fileRepeatCounter+=1
+                else:
+                    fileFound=False
+                    jsonFilename=newFilename
             ### Save data when game is finished, ready for export in the folder.  
+            jsonFilename=jsonFilename+'.json'
+
             with open(jsonFilename,'w') as file:
                 json.dump(replayData,file,indent=2)
         
@@ -484,7 +501,7 @@ if __name__=='__main__':
     singleShot=0
     isPassive=0
     recordMoves=1
-    passiveFilename='active_barrier_multishot_recording.json'
+    passiveFilename='active_barrier_multishot_recording1.json'
     ### To test: First run recordMoves=1, isPassive=0, and nothing in passiveFilename (keep singleshot=0 and gamemode=1 as is).  
     ###          Then run it with recordMoves=0,isPassive=0 and leave the other ones alone  Then use the same line but with passiveFilename being the one provided.
     ###          It should now run with your previous moves as inputs.
