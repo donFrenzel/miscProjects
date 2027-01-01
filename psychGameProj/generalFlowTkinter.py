@@ -35,7 +35,7 @@ class Experiment(tk.Tk):
 
 
     ### create function for calling the window frame one; dataDict will be input from the gamemode.  
-    def selectVolume(self,audioFileName,soundVol,dataDF,tutorial=0):
+    def selectVolume(self,mode,singleShot,audioFileName,soundVol,dataDF,tutorial=0):
         self.withdraw() ###closes other windows
 
         volumeSelector=volumeSelectorWindow(self, audioFileName)
@@ -46,13 +46,15 @@ class Experiment(tk.Tk):
         
         ### If tutorial mode is 1, then do nothing
         if tutorial==0:
-            generalDF=(dataDF.copy()) #avoids pandas errors
+            if dataDF.empty: ### Check if the dataframe is empty, else you
+                generalDF=pd.DataFrame([{'mode':mode,'single shot':singleShot,'passive':1,'Est. Sound Vol':estimatedVol,'Estimated Sound Difference':soundDiff}])
+            else:
+                generalDF=(dataDF.copy()) #avoids pandas errors
 
-                
-            generalDF['Est. Sound Vol']=estimatedVol
-            generalDF['Estimated Sound Difference']=soundDiff
+                generalDF['Est. Sound Vol']=estimatedVol
+                generalDF['Estimated Sound Difference']=soundDiff
 
-            ### Automatically concatenates new results onto currently-collected data, and organizes it into those categories.  
+            ### Automatically concatenates new results onto currently-collected data, and organizes it into those categories.
             self.resultsDF=pd.concat([self.resultsDF,generalDF],ignore_index=True)
 
     ### Create function to switch the frame to the intro window
@@ -96,7 +98,7 @@ class Experiment(tk.Tk):
         for i in range(len(gamemodes)):
             g=game1()
             generalResults=g.gameLoop(gamemodes[i],numTrials[i],audioFileName,soundVol,0)
-            self.selectVolume(audioFileName,soundVol,generalResults,1)                
+            self.selectVolume(gamemodes[i],1,audioFileName,soundVol,generalResults,1)                
 
             if generalResults is False:
                break
@@ -118,15 +120,16 @@ class Experiment(tk.Tk):
         gamemode=0 #no barrier
         isSingleShot=1 #Single Shot
         isPassive=0 #is passive
-        numTrials=5 #def number of trials
         recordMoves=1 #records moves for later use
+        numTrials=5 #def number of trials
         audioFileName='mixkit-censorship-beep-1082.wav'
         soundVol=0.70
-        
+
+        ### Will loop per trial.  m 
         for i in range(numTrials):
             g=game1()
             generalResults=g.gameLoop(gamemode,1,audioFileName,soundVol,isSingleShot,isPassive,recordMoves)
-            self.selectVolume(audioFileName,soundVol,generalResults)
+            self.selectVolume(gamemode,isSingleShot,audioFileName,soundVol,generalResults)
 
             if generalResults is False:
                 break
@@ -141,8 +144,8 @@ class Experiment(tk.Tk):
 
         gamemode=1
         isSingleShot=1
-        isPassive=0
         recordMoves=1
+        isPassive=0
         numTrials=5
         audioFileName='mixkit-censorship-beep-1082.wav'
         soundVol=0.70
@@ -150,7 +153,7 @@ class Experiment(tk.Tk):
         for i in range(numTrials):
             g=game1()
             generalResults=g.gameLoop(gamemode,1,audioFileName,soundVol,isSingleShot,isPassive,recordMoves)
-            self.selectVolume(audioFileName,soundVol,generalResults)
+            self.selectVolume(gamemode,isSingleShot,audioFileName,soundVol,generalResults)
 
             if generalResults is False:
                 break
@@ -173,7 +176,7 @@ class Experiment(tk.Tk):
 
         g=game1()
         generalResults=g.gameLoop(gamemode,numTrials,audioFileName,soundVol,isSingleShot,isPassive,recordMoves)
-        self.selectVolume(audioFileName,soundVol,generalResults)
+        self.selectVolume(gamemode,isSingleShot,audioFileName,soundVol,generalResults)
 
         self.deiconify()
         self.switchFrame(actBarMSIntro)
@@ -193,7 +196,7 @@ class Experiment(tk.Tk):
 
         g=game1()
         generalResults=g.gameLoop(gamemode,numTrials,audioFileName,soundVol,isSingleShot,isPassive,recordMoves)
-        self.selectVolume(audioFileName,soundVol,generalResults)
+        self.selectVolume(gamemode,isSingleShot,audioFileName,soundVol,generalResults)
 
         self.deiconify()
         self.switchFrame(passiveIntro)
@@ -206,19 +209,101 @@ class Experiment(tk.Tk):
 
     ### Function for inactive nonbarriated single shot
     def runPassNobarSS(self):
-        pass
+        self.withdraw()
+        self.update()
+
+        gamemode=0
+        isSingleShot=1
+        isPassive=1
+        recordMoves=0
+        ###This will be a simple list array in which each indice contains the file name relevant so that it might be ran through.          
+        recordedFiles=['active_nobarrier_singleshot_recording1.json',
+                       'active_nobarrier_singleshot_recording2.json',
+                       'active_nobarrier_singleshot_recording3.json',
+                       'active_nobarrier_singleshot_recording4.json',
+                       'active_nobarrier_singleshot_recording5.json']
+        numTrials=5
+        
+        audioFileName='mixkit-censorship-beep-1082.wav'
+        soundVol=0.70
+
+        for i in range(numTrials):
+            g=game1()
+            generalResults=g.gameLoop(gamemode,1,audioFileName,soundVol,isSingleShot,isPassive,recordMoves,recordedFiles[i])
+            self.selectVolume(gamemode,isSingleShot,audioFileName,soundVol,generalResults)
+
+        self.deiconify()
+        self.switchFrame(passBarSSIntro)
 
     ### Function for inactive barriated single shot
     def runPassBarSS(self):
-        pass
+        self.withdraw()
+        self.update()
 
-    ### Function for inactive nonbarriated multishot
+        gamemode=1
+        isSingleShot=1
+        isPassive=1
+        recordMoves=0
+        ###This will be a simple list array in which each indice contains the file name relevant so that it might be ran through.          
+        recordedFiles=['active_barrier_singleshot_recording1.json',
+                       'active_barrier_singleshot_recording2.json',
+                       'active_barrier_singleshot_recording3.json',
+                       'active_barrier_singleshot_recording4.json',
+                       'active_barrier_singleshot_recording5.json']
+        numTrials=5
+        
+        audioFileName='mixkit-censorship-beep-1082.wav'
+        soundVol=0.70
+
+        for i in range(numTrials):
+            g=game1()
+            generalResults=g.gameLoop(gamemode,1,audioFileName,soundVol,isSingleShot,isPassive,recordMoves,recordedFiles[i])
+            self.selectVolume(gamemode,isSingleShot,audioFileName,soundVol,generalResults)
+
+        self.deiconify()
+        self.switchFrame(passNobarMSIntro)
+
+    ### Function for inactive nonbarriated multishot; these will have just one full
     def runPassNobarMS(self):
-        pass
+        self.withdraw()
+        self.update()
+
+        gamemode=0
+        isSingleShot=0
+        isPassive=1
+        recordMoves=0
+        recordedFile='active_nobarrier_multishot_recording1.json'
+        numTrials=5
+        audioFileName='mixkit-censorship-beep-1082.wav'
+        soundVol=0.70
+
+        g=game1()
+        generalResults=g.gameLoop(gamemode,numTrials,audioFileName,soundVol,isSingleShot,isPassive,recordMoves,recordedFile)
+        self.selectVolume(gamemode,isSingleShot,audioFileName,soundVol,generalResults)
+
+        self.deiconify()
+        self.switchFrame(passBarMSIntro)
 
     ### Function for inactive barriated multishot
     def runPassBarMS(self):
-        pass
+        self.withdraw()
+        self.update()
+
+        gamemode=1
+        isSingleShot=0
+        isPassive=1
+        recordMoves=0
+        recordedFile='active_barrier_multishot_recording1.json'
+        numTrials=5
+        audioFileName='mixkit-censorship-beep-1082.wav'
+        soundVol=0.70
+
+        g=game1()
+        generalResults=g.gameLoop(gamemode,numTrials,audioFileName,soundVol,isSingleShot,isPassive,recordMoves,recordedFile)
+        self.selectVolume(gamemode,isSingleShot,audioFileName,soundVol,generalResults)
+
+        self.deiconify()
+        self.switchFrame(thankyouWindow)
 
     ### Finishing page, with a thank you.  Include further instructions on the next one, which are also present in the README portion.  This will also be a tkinter window.  Hitting a specialized
     ### save button allows for the data to be made into a specialized spreadsheet which is then to be emailed to somebody.  
@@ -482,6 +567,16 @@ class passNobarSSIntro(tk.Frame):
         super().__init__(master)
         master.title("Introduction to Passive, No Barrier, Single Shot")
 
+        text=tk.Label(self,
+                      text="You will watch the AI solve the puzzle without a barrier, and, following each solution, you will be asked to estimate the volume of the sound.",
+                      font=("Arial",12),
+                      wraplength=720,
+                      justify="center")
+        text.pack()
+
+        continueButton=tk.Button(self,text="Continue",font=("Arial",12),width=15,command=master.runPassNobarSS)
+        continueButton.pack(pady=(0,20))
+
         
 ### Passive, Barrier, Single Shot Intro Window
 class passBarSSIntro(tk.Frame):
@@ -489,18 +584,76 @@ class passBarSSIntro(tk.Frame):
         super().__init__(master)
         master.title("Introduction to Passive, Barrier, Single Shot")
 
+        text=tk.Label(self,
+                      text="You will watch the AI solve the puzzle with a barrier, and, following each solution, you will be asked to estimate the volume of the sound.",
+                      font=("Arial",12),
+                      wraplength=720,
+                      justify="center")
+        text.pack()
+
+        continueButton=tk.Button(self,text="Continue",font=("Arial",12),width=15,command=master.runPassBarSS)
+        continueButton.pack(pady=(0,20))
+
 ### Passive, No Barrier, Multi Shot Intro Window
 class passNobarMSIntro(tk.Frame):
     def __init__(self,master):
         super().__init__(master)
         master.title("Introduction to Passive, No Barrier, Multi Shot")
 
+        text=tk.Label(self,
+                      text="You will watch the AI solve the puzzle without a barrier, and, following the round of solutions, you will be asked to estimate the volume of the sound.",
+                      font=("Arial",12),
+                      wraplength=720,
+                      justify="center")
+        text.pack()
+
+        continueButton=tk.Button(self,text="Continue",font=("Arial",12),width=15,command=master.runPassNobarMS)
+        continueButton.pack(pady=(0,20))
+        
+
 ### Passive, Barrier, Multi Shot Intro Window 
 class passBarMSIntro(tk.Frame):
     def __init__(self,master):
         super().__init__(master)
-        master.title("Introduction to Passive, Barrier, Multi Shot")   
+        master.title("Introduction to Passive, Barrier, Multi Shot")
 
+        continueButton=tk.Button(self,text="Continue",font=("Arial",12),width=15,command=master.runPassBarMS)
+        continueButton.pack(pady=(0,20))
+
+class thankyouWindow(tk.Frame):
+    def __init__(self,master):
+        super().__init__(master)
+        master.title("Thank you for participating!")
+
+        text=tk.Label(self,
+                      text=("Thank you for participating in this experiment!  Thank you for your time and data!  Please navigate to the download folder; there will be "
+                            "two files: A file called [CSV name here] which has all of the data collected from your participation, and a file named experimentDemographics.csv which has your demographic information enclosed.  Please send an email to us at [EMAIL ADDRESS HERE] "
+                            "with the title being 'Completed Sensory Attenuation Experiment Data' along with the time and date of completion and make sure to attach both .csv files to that "
+                            "the data can be used!  There is an identical copy of these instructions up on the website and in the README of the folder, in case you forget!  Thank you!"),
+                      font=("Arial",12),
+                      wraplength=720,
+                      justify="center")
+        text.pack()
+
+        self.confirmButton=tk.Button(self, text="Complete Experiment and Close Window",width=35,command=self.convertDataToCSV)
+        self.confirmButton.pack(pady=25)
+
+        ###code to print the results and close the experiment window.  
+    def convertDataToCSV(self):
+        ### Both experime
+        experimentData=self.master.resultsDF ### to pull full data file.
+        demographicsData=self.master.demographicsDF
+
+        ###conv to csv
+        experimentData.to_csv('sensory_attenuation_results.csv',index=False)
+        demographicsData.to_csv('sensory_attenuation_demographics_data.csv',index=False)
+        
+
+        windowsRoot=self.winfo_toplevel()
+
+        ###Close out the window
+        windowsRoot.destroy()
+            
 def main():
     flow=Experiment()
     flow.mainloop()
